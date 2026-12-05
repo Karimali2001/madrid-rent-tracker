@@ -1,7 +1,7 @@
 [project]
 name = "madrid-rent-tracker"
 version = "0.1.0"
-description = "Add your description here"
+description = "Application that tracks apartment listings in Madrid and compares districts"
 readme = "README.md"
 authors = [
     { name = "Karimali2001", email = "karimsh2001@gmail.com" }
@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
-madrid-rent-tracker = "madrid_rent_tracker:main"
+madrid-rent-tracker = "madrid_rent_tracker.main:main"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]

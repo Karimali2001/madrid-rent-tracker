@@ -1,0 +1,1 @@
+"""Listing, LongTermRental and SeasonalRental classes."""
