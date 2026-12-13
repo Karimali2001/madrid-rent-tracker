@@ -1,1 +1,2 @@
 """Madrid Rent Tracker."""
+
