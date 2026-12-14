@@ -1,16 +1,10 @@
 """Work with the team's serialized listing format at the CLI boundary."""
 
-from collections.abc import Iterable, Mapping
-from datetime import date
-from fractions import Fraction
-from typing import Any
-from unicodedata import combining, normalize
-from urllib.parse import urlsplit
+import re
 
-from .validators import normalize_district, normalize_location
+from .validators import normalize_district, normalize_location, parse_date, strip_accents_and_case
 
 
-Record = dict[str, Any]
 KINDS = ("long-term", "seasonal")
 STATUSES = ("seen", "contacted", "visited", "rejected")
 PROPERTY_TYPES = (
@@ -25,25 +19,17 @@ GROUP_FIELDS = {
 }
 SEASONAL_FIELDS = ("bills_included", "min_months")
 FLAT_FIELDS = (
-    *ROOT_FIELDS, *GROUP_FIELDS["location"], *GROUP_FIELDS["layout"],
-    *GROUP_FIELDS["features"], *SEASONAL_FIELDS,
+    ROOT_FIELDS + GROUP_FIELDS["location"] + GROUP_FIELDS["layout"]
+    + GROUP_FIELDS["features"] + SEASONAL_FIELDS
 )
-FILTER_FEATURES = (*GROUP_FIELDS["features"], "exterior")
+FILTER_FEATURES = GROUP_FIELDS["features"] + ("exterior",)
 
 
-
-
-def text_key(value: str) -> str:
-    """Make a case-, accent- and whitespace-independent comparison key."""
-    collapsed = " ".join(value.casefold().split())
-    return "".join(char for char in normalize("NFKD", collapsed) if not combining(char))
-
-
-def _object(value: object, field: str, allowed: Iterable[str]) -> Record:
+def _object(value: object, field: str, allowed: tuple) -> dict:
     """Check that the value is a JSON object with the agreed keys."""
     if not isinstance(value, dict):
         raise ValueError(f"{field} must be a JSON object.")
-    unexpected = value.keys() - set(allowed)
+    unexpected = set(value) - set(allowed)
     if unexpected:
         names = ", ".join(sorted(unexpected))
         raise ValueError(f"Unknown field(s) in {field} ({names}).")
@@ -57,22 +43,22 @@ def _text(value: object, field: str) -> str:
     text = value.strip()
     try:
         text.encode("utf-8")
-    except UnicodeEncodeError as error:
+    except ValueError as error:
         raise ValueError(f"{field} contains invalid Unicode.") from error
     return text
 
 
-def _choice(value: object, field: str, choices: Iterable[str]) -> str:
+def _choice(value: object, field: str, choices: tuple) -> str:
     """Return the canonical spelling of a known value."""
-    key = text_key(_text(value, field))
+    key = strip_accents_and_case(_text(value, field))
     for choice in choices:
-        if text_key(choice) == key:
+        if strip_accents_and_case(choice) == key:
             return choice
     raise ValueError(f"Unknown {field} {value!r}. Expected one of {', '.join(choices)}.")
 
 
 def _integer(
-    value: object, field: str, *, minimum: int | None = None, maximum: int | None = None
+    value: object, field: str, minimum: int | None = None, maximum: int | None = None
 ) -> int:
     """Check an integer field, including its bounds when specified."""
     if type(value) is not int:
@@ -96,10 +82,10 @@ def _date(value: object) -> str:
     text = _text(value, "date_seen")
     message = "date_seen must be a real date in YYYY-MM-DD format."
     try:
-        parsed = date.fromisoformat(text)
+        parsed = parse_date(text)
     except ValueError as error:
         raise ValueError(message) from error
-    if parsed.isoformat() != text:
+    if parsed != text:
         raise ValueError(message)
     return text
 
@@ -109,27 +95,28 @@ def _url(value: object) -> str | None:
     if value is None:
         return None
     text = _text(value, "url")
-    try:
-        target = urlsplit(text if "://" in text else f"//{text}")
-        port = target.port
-    except ValueError as error:
-        raise ValueError(f"url is invalid ({error}).") from error
-
-    if (
-        target.scheme not in ("", "http", "https")
-        or not target.hostname
-        or (not target.scheme and "." not in target.hostname)
-        or target.username is not None
-        or port == 0
-        or any(char.isspace() for char in text)
-    ):
+    # Match the scheme, host, optional port and path/query/fragment in order.
+    match = re.fullmatch(
+        r"(https?://)?(\[[0-9a-f:.]+\]|[^\s/:?#@\[\]]+)(:[0-9]*)?([/?#]\S*)?",
+        text.lower(),
+    )
+    if not match:
         raise ValueError("url must be a web address.")
+    scheme = match.group(1)
+    host = match.group(2)
+    port = match.group(3)
+    if scheme is None and "://" in text:
+        raise ValueError("url must use http:// or https://.")
+    if scheme is None and "." not in host:
+        raise ValueError("url must include a domain or start with http:// or https://.")
+    if port and len(port) > 1 and not 1 <= int(port[1:]) <= 65535:
+        raise ValueError("url must use a port between 1 and 65535.")
     return text
 
 
-def clean_record(value: object) -> Record:
+def clean_record(value: object) -> dict:
     """Validate a serialized listing and fill missing optional fields with null."""
-    listing = _object(value, "listing", (*ROOT_FIELDS, *GROUP_FIELDS, *SEASONAL_FIELDS))
+    listing = _object(value, "listing", ROOT_FIELDS + tuple(GROUP_FIELDS) + SEASONAL_FIELDS)
     kind = _choice(listing.get("kind"), "kind", KINDS)
     location = _object(listing.get("location"), "location", GROUP_FIELDS["location"])
     layout = _object(listing.get("layout"), "layout", GROUP_FIELDS["layout"])
@@ -168,44 +155,71 @@ def clean_record(value: object) -> Record:
     return record
 
 
-def apply_changes(current: Record, changes: Record) -> Record:
+def apply_changes(current: dict, changes: dict) -> dict:
     """Merge CLI fields without replacing untouched parts of a listing."""
-    editable = ROOT_FIELDS[1:] + SEASONAL_FIELDS
-    listing = current | {field: changes[field] for field in editable if field in changes}
+    listing = {**current}
+    for field in ROOT_FIELDS[1:] + SEASONAL_FIELDS:
+        if field in changes:
+            listing[field] = changes[field]
     for group, fields in GROUP_FIELDS.items():
-        listing[group] = current.get(group, {}) | {
-            field: changes[field] for field in fields if field in changes
-        }
+        values = {**current.get(group, {})}
+        for field in fields:
+            if field in changes:
+                values[field] = changes[field]
+        listing[group] = values
 
     if "barrio" in changes and "district" not in changes:
         barrio = _text(changes["barrio"], "barrio")
         previous_barrio = current.get("location", {}).get("barrio", "")
-        if text_key(barrio) != text_key(previous_barrio):
-            listing["location"].pop("district", None)
+        if strip_accents_and_case(barrio) != strip_accents_and_case(previous_barrio):
+            if "district" in listing["location"]:
+                del listing["location"]["district"]
     if changes.get("kind") == "long-term":
         for field in SEASONAL_FIELDS:
-            if field not in changes:
-                listing.pop(field, None)
+            if field not in changes and field in listing:
+                del listing[field]
     return clean_record(listing)
 
 
-def flatten_record(record: Record) -> Record:
+def flatten_record(record: dict) -> dict:
     """Flatten the single-level field groups for filters and CSV columns."""
     flat = {field: record[field] for field in ROOT_FIELDS}
     for group in GROUP_FIELDS:
         flat.update(record[group])
-    flat.update({field: record.get(field) for field in SEASONAL_FIELDS})
+    for field in SEASONAL_FIELDS:
+        flat[field] = record.get(field)
     return flat
 
 
-def select_records(listings: Iterable[Record], filters: Mapping[str, Any]) -> list[Record]:
+def _matches(
+    flat: dict, text_filters: dict, exact_filters: dict, ranges: tuple, features: list[str]
+) -> bool:
+    """Check every requested filter against the flat fields of one listing."""
+    for field, expected in text_filters.items():
+        if strip_accents_and_case(flat[field]) != expected:
+            return False
+    for field, expected in exact_filters.items():
+        if flat[field] != expected:
+            return False
+    for field, minimum, maximum in ranges:
+        if minimum is not None and flat[field] < minimum:
+            return False
+        if maximum is not None and flat[field] > maximum:
+            return False
+    for field in features:
+        if flat[field] is not True:
+            return False
+    return True
+
+
+def select_records(listings: list[dict], filters: dict) -> list[dict]:
     """Apply all supplied filters and sort the matching listings."""
     if filters.get("district") is not None:
         normalize_district(filters["district"])
     if filters.get("property_type") is not None:
         _choice(filters["property_type"], "property type", PROPERTY_TYPES)
     text_filters = {
-        field: text_key(_text(filters[field], field))
+        field: strip_accents_and_case(_text(filters[field], field))
         for field in ("district", "barrio", "property_type") if filters.get(field) is not None
     }
     exact_filters = {
@@ -220,33 +234,33 @@ def select_records(listings: Iterable[Record], filters: Mapping[str, Any]) -> li
         ("bathrooms", filters.get("bathrooms"), None),
     )
     for field, minimum, maximum in ranges:
+        if minimum is not None:
+            _integer(minimum, f"minimum {field}", minimum=1 if field == "bathrooms" else 0)
+        if maximum is not None:
+            _integer(maximum, f"maximum {field}", minimum=0)
         if minimum is not None and maximum is not None and minimum > maximum:
             raise ValueError(f"Minimum {field} must be at most the maximum.")
 
-    def matches(record: Record) -> bool:
-        """Check exact, range and feature filters together."""
-        flat = flatten_record(record)
-        return (
-            all(text_key(flat[key]) == value for key, value in text_filters.items())
-            and all(flat[key] == value for key, value in exact_filters.items())
-            and all(
-                (minimum is None or flat[key] >= minimum)
-                and (maximum is None or flat[key] <= maximum)
-                for key, minimum, maximum in ranges
-            )
-            and all(flat[key] is True for key in filters.get("with_features", ()))
-        )
-
+    features = filters.get("with_features", [])
+    selected = []
+    for listing in listings:
+        if _matches(flatten_record(listing), text_filters, exact_filters, ranges, features):
+            selected.append(listing)
+    # Begin with IDs so ties in any other sort also appear in ID order.
+    selected = sorted(selected, key=lambda listing: listing["id"])
     order = filters.get("sort", "id")
-    keys = {
-        "id": lambda record: record["id"],
-        "price": lambda record: (record["price"], record["id"]),
-        "price_m2": lambda record: (
-            Fraction(record["price"], record["layout"]["size_m2"]), record["id"]
-        ),
-        "size": lambda record: (record["layout"]["size_m2"], record["id"]),
-        "newest": lambda record: (
-            -date.fromisoformat(record["date_seen"]).toordinal(), record["id"]
-        ),
-    }
-    return sorted((record for record in listings if matches(record)), key=keys[order])
+    if order == "price":
+        return sorted(selected, key=lambda listing: listing["price"])
+    if order == "price_m2" and selected:
+        max_size = max(listing["layout"]["size_m2"] for listing in selected)
+        # Distinct price/size ratios differ by at least 1 / max_size².
+        # A common scale keeps those ratios in order when using whole numbers.
+        scale = max_size ** 2
+        return sorted(
+            selected, key=lambda listing: listing["price"] * scale // listing["layout"]["size_m2"]
+        )
+    if order == "size":
+        return sorted(selected, key=lambda listing: listing["layout"]["size_m2"])
+    if order == "newest":
+        return sorted(selected, key=lambda listing: listing["date_seen"], reverse=True)
+    return selected

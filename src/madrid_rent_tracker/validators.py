@@ -1,10 +1,7 @@
 """Clean and check every input: districts, barrios, prices."""
-from __future__ import annotations
-
 import re
 import unicodedata
 from datetime import date, datetime
-from typing import Any, Optional
 
 from madrid_rent_tracker.zones import DISTRICTS, DISTRICT_BARRIOS
 
@@ -22,13 +19,13 @@ _SPANISH_NUMBERS: dict[str, int] = {
 
 
 def strip_accents_and_case(text: str) -> str:
-    """Normalise string"""
+    """Fold case, accents, and repeated whitespace for comparisons."""
     if not isinstance(text, str):
         raise ValueError("Expected text string.")
-    cleaned = " ".join(text.strip().split())
-    nfkd = unicodedata.normalize("NFKD", cleaned)
-    no_accents = "".join(ch for ch in nfkd if not unicodedata.combining(ch))
-    return no_accents.lower()
+    cleaned = unicodedata.normalize("NFC", " ".join(text.lower().split()))
+    for accented, plain in zip("áéíóúüñ", "aeiouun"):
+        cleaned = cleaned.replace(accented, plain)
+    return cleaned
 
 
 _DISTRICT_LOOKUP: dict[str, str] = {
@@ -45,7 +42,7 @@ _PROPERTY_TYPE_LOOKUP: dict[str, str] = {
 }
 
 
-def normalize_district(raw: Any) -> str:
+def normalize_district(raw: object) -> str:
     """Validate and return canonical district name"""
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("District cannot be empty.")
@@ -55,7 +52,7 @@ def normalize_district(raw: Any) -> str:
     return _DISTRICT_LOOKUP[key]
 
 
-def normalize_location(barrio_raw: Any, district_raw: Any = None) -> dict[str, str]:
+def normalize_location(barrio_raw: object, district_raw: object = None) -> dict[str, str]:
     """Validate barrio and optional district"""
     if not isinstance(barrio_raw, str) or not barrio_raw.strip():
         raise ValueError("Barrio cannot be empty.")
@@ -77,7 +74,7 @@ def normalize_location(barrio_raw: Any, district_raw: Any = None) -> dict[str, s
     return {"barrio": canonical_barrio, "district": inferred_dist}
 
 
-def parse_price(raw: Any) -> int:
+def parse_price(raw: object) -> int:
     if isinstance(raw, bool):
         raise ValueError("Price cannot be a boolean.")
     if isinstance(raw, (int, float)):
@@ -93,7 +90,7 @@ def parse_price(raw: Any) -> int:
         raise ValueError("Price cannot be negative.")
 
     # Match European thousands-dot format (1.250) or plain digits (1250), ignoring decimals after comma
-    match = re.search(r"(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?", text)
+    match = re.search(r"(\d{1,3}(\.\d{3})+|\d+)(,\d+)?", text)
     if not match:
         raise ValueError(f"Could not parse price from '{raw}'.")
     digits = match.group(1).replace(".", "")
@@ -103,7 +100,7 @@ def parse_price(raw: Any) -> int:
     return val
 
 
-def parse_size_m2(raw: Any) -> int:
+def parse_size_m2(raw: object) -> int:
     """Parse property size in square metres"""
     if isinstance(raw, bool):
         raise ValueError("Size cannot be a boolean.")
@@ -126,7 +123,7 @@ def parse_size_m2(raw: Any) -> int:
     return val
 
 
-def parse_non_negative_int(raw: Any, field_name: str = "value") -> int:
+def parse_non_negative_int(raw: object, field_name: str = "value") -> int:
     """Parse rooms, bathrooms, or counts >= 0"""
     if isinstance(raw, bool):
         raise ValueError(f"{field_name} cannot be a boolean.")
@@ -143,7 +140,7 @@ def parse_non_negative_int(raw: Any, field_name: str = "value") -> int:
     raise ValueError(f"Invalid {field_name}: '{raw}'.")
 
 
-def parse_floor(raw: Any) -> Optional[int]:
+def parse_floor(raw: object) -> int | None:
     """Parse Spanish Idealista floor strings into integer level."""
     if raw is None:
         return None
@@ -159,8 +156,9 @@ def parse_floor(raw: Any) -> Optional[int]:
     cleaned = strip_accents_and_case(raw)
     if not cleaned or cleaned in {"none", "null", "n/a", "-"}:
         return None
-    if any(word in cleaned for word in ("bajo", "baja", "entresuelo", "ground")):
-        return 0
+    for word in ("bajo", "baja", "entresuelo", "ground"):
+        if word in cleaned:
+            return 0
     if "sotano" in cleaned:
         m_sub = re.search(r"-?\d+", cleaned)
         return -int(m_sub.group(0)) if m_sub else -1
@@ -174,7 +172,7 @@ def parse_floor(raw: Any) -> Optional[int]:
     return floor_num
 
 
-def parse_min_months(raw: Any) -> Optional[int]:
+def parse_min_months(raw: object) -> int | None:
     """Extract minimum stay in months from int or Spanish seasonal text.
     """
     if raw is None:
@@ -193,7 +191,7 @@ def parse_min_months(raw: Any) -> Optional[int]:
         return None
 
     # Range pattern like "1 a 11 meses" or "de 3 a 9 meses"
-    range_match = re.search(r"\b(\d{1,2})\s*(?:a|-|hasta)\s*\d{1,2}\s*mes", cleaned)
+    range_match = re.search(r"\b(\d{1,2})\s*(a|-|hasta)\s*\d{1,2}\s*mes", cleaned)
     if range_match:
         val = int(range_match.group(1))
         if 1 <= val <= 36:
@@ -201,22 +199,22 @@ def parse_min_months(raw: Any) -> Optional[int]:
 
     # Explicit minimum pattern with digits: "minimo 6 meses", "estancia minima de 3 meses"
     min_digit = re.search(
-        r"(?:minim[oa]|estancia\s+minim[oa])(?:\s+de)?\s+(\d{1,2})\s*mes", cleaned
+        r"(minim[oa]|estancia\s+minim[oa])(\s+de)?\s+(\d{1,2})\s*mes", cleaned
     )
     if min_digit:
-        val = int(min_digit.group(1))
+        val = int(min_digit.group(3))
         if 1 <= val <= 36:
             return val
 
     # Word numbers: "estancia minima de nueve meses"
     min_word = re.search(
-        r"(?:minim[oa]|estancia\s+minim[oa])(?:\s+de)?\s+([a-z]+)\s*mes", cleaned
+        r"(minim[oa]|estancia\s+minim[oa])(\s+de)?\s+([a-z]+)\s*mes", cleaned
     )
-    if min_word and min_word.group(1) in _SPANISH_NUMBERS:
-        return _SPANISH_NUMBERS[min_word.group(1)]
+    if min_word and min_word.group(3) in _SPANISH_NUMBERS:
+        return _SPANISH_NUMBERS[min_word.group(3)]
 
     # Fallback plain number + meses ("6 meses")
-    plain_match = re.search(r"\b(\d{1,2})\s*mes(?:es)?\b", cleaned)
+    plain_match = re.search(r"\b(\d{1,2})\s*mes(es)?\b", cleaned)
     if plain_match:
         val = int(plain_match.group(1))
         if 1 <= val <= 36:
@@ -225,12 +223,10 @@ def parse_min_months(raw: Any) -> Optional[int]:
     raise ValueError(f"Could not parse minimum stay months from '{raw}'.")
 
 
-def parse_date(raw: Any) -> str:
+def parse_date(raw: object) -> str:
     """Validate and normalise a date into ISO format."""
-    if isinstance(raw, datetime):
-        return raw.date().isoformat()
     if isinstance(raw, date):
-        return raw.isoformat()
+        return raw.isoformat()[:10]
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("Date cannot be empty.")
 
@@ -238,19 +234,19 @@ def parse_date(raw: Any) -> str:
     # ISO YYYY-MM-DD or YYYY/MM/DD
     iso_match = re.fullmatch(r"(\d{4})[-/](\d{2})[-/](\d{2})", text)
     if iso_match:
-        y, m, d = map(int, iso_match.groups())
+        y, m, d = map(int, (iso_match.group(1), iso_match.group(2), iso_match.group(3)))
         return date(y, m, d).isoformat()
 
     # European DD/MM/YYYY or DD-MM-YYYY
     eu_match = re.fullmatch(r"(\d{2})[-/](\d{2})[-/](\d{4})", text)
     if eu_match:
-        d, m, y = map(int, eu_match.groups())
+        d, m, y = map(int, (eu_match.group(1), eu_match.group(2), eu_match.group(3)))
         return date(y, m, d).isoformat()
 
     raise ValueError(f"Invalid date format '{raw}'. Expected YYYY-MM-DD or DD/MM/YYYY.")
 
 
-def parse_bool(raw: Any, allow_none: bool = True) -> Optional[bool]:
+def parse_bool(raw: object, allow_none: bool = True) -> bool | None:
     """Parse boolean or English/Spanish yes/no inputs."""
     if raw is None:
         if allow_none:
@@ -269,7 +265,7 @@ def parse_bool(raw: Any, allow_none: bool = True) -> Optional[bool]:
     raise ValueError(f"Invalid yes/no value: '{raw}'.")
 
 
-def normalize_kind(raw: Any) -> str:
+def normalize_kind(raw: object) -> str:
     """Validate rental kind"""
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("Rental kind cannot be empty.")
@@ -281,7 +277,7 @@ def normalize_kind(raw: Any) -> str:
     raise ValueError(f"Invalid rental kind '{raw}'. Expected 'long-term' or 'seasonal'.")
 
 
-def normalize_status(raw: Any) -> str:
+def normalize_status(raw: object) -> str:
     """Validate listing tracking status."""
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("Status cannot be empty.")
@@ -291,7 +287,7 @@ def normalize_status(raw: Any) -> str:
     return cleaned
 
 
-def normalize_property_type(raw: Any) -> str:
+def normalize_property_type(raw: object) -> str:
     """Validate Idealista property type."""
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("Property type cannot be empty.")
@@ -303,7 +299,7 @@ def normalize_property_type(raw: Any) -> str:
     return _PROPERTY_TYPE_LOOKUP[cleaned]
 
 
-def validate_listing_dict(raw: dict[str, Any]) -> dict[str, Any]:
+def validate_listing_dict(raw: dict) -> dict:
     """Validate and clean a full listing dictionary"""
     if not isinstance(raw, dict):
         raise ValueError("Listing record must be a JSON object.")
@@ -316,7 +312,7 @@ def validate_listing_dict(raw: dict[str, Any]) -> dict[str, Any]:
     url_raw = raw.get("url")
     url = str(url_raw).strip() if url_raw not in (None, "") else None
 
-    date_seen = parse_date(raw.get("date_seen", date.today().isoformat()))
+    date_seen = parse_date(raw.get("date_seen", datetime.now().strftime("%Y-%m-%d")))
     status = normalize_status(raw.get("status", "seen"))
     price = parse_price(raw.get("price"))
 
@@ -350,7 +346,7 @@ def validate_listing_dict(raw: dict[str, Any]) -> dict[str, Any]:
         "parking": parse_bool(feat_raw.get("parking"), allow_none=True),
     }
 
-    cleaned: dict[str, Any] = {
+    cleaned = {
         "kind": kind,
         "source": source,
         "url": url,

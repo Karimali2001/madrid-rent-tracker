@@ -12,3 +12,16 @@ wheels/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Files created by the tracker
+/data/listings.json
+/data/listings.json.tmp
+/data/demo-listings.json
+/data/demo-listings.json.tmp
+/data/*.json.tmp.failed
+/data/backups/*.json
+/data/backups/*.json.failed
+/exports/*.csv
+/exports/*.csv.tmp
+/exports/*.csv.tmp.failed
+/tests/.runs/

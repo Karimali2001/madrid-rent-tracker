@@ -1,34 +1,42 @@
 """Read and write the tracker data on disk."""
 
 import csv
-import io
 import json
 import os
-from collections.abc import Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+import re
 from datetime import datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
-from .records import FLAT_FIELDS, Record, clean_record, flatten_record
+from .records import FLAT_FIELDS, clean_record, flatten_record
 
 
 DATA_FILE = Path("data/listings.json")
 EXPORT_FILE = Path("exports/listings.csv")
 
 
-def _json_array(contents: bytes, description: str) -> list[object]:
-    """Decode a UTF-8 JSON array and keep the path in any error."""
+def _json_array(contents: bytes, description: str) -> list:
+    """Read a UTF-8 JSON array and keep the path in any error."""
     try:
-        rows = json.loads(contents.decode("utf-8"))
-    except (ValueError, RecursionError) as error:
+        text = contents.decode("utf-8")
+        # Ignore brackets inside strings. A listing needs only three levels of nesting.
+        structure = re.sub(r'"([^"\\]|\\.)*"', "", text)
+        depth = 0
+        for bracket in re.findall(r"[\[\]{}]", structure):
+            if bracket in "[{":
+                depth += 1
+                if depth > 100:
+                    raise ValueError("JSON has too many nested lists or objects")
+            else:
+                depth -= 1
+        rows = json.loads(text)
+    except ValueError as error:
         raise ValueError(f"{description} ({error}).") from error
     if not isinstance(rows, list):
         raise ValueError(f"{description} (expected a JSON array).")
     return rows
 
 
-def _unique_listing(row: object, listings: Mapping[int, Record]) -> Record:
+def _unique_listing(row: object, listings: dict[int, dict]) -> dict:
     """Validate a row and reject IDs already present in the destination."""
     record = clean_record(row)
     if record["id"] in listings:
@@ -36,10 +44,10 @@ def _unique_listing(row: object, listings: Mapping[int, Record]) -> Record:
     return record
 
 
-def _store_listings(contents: bytes, path: Path) -> dict[int, Record]:
+def _store_listings(contents: bytes, path: Path) -> dict[int, dict]:
     """Read a complete store, stopping on invalid records or duplicate IDs."""
     description = f"Data file {path} is corrupt"
-    listings: dict[int, Record] = {}
+    listings = {}
     for number, row in enumerate(_json_array(contents, description), start=1):
         try:
             record = _unique_listing(row, listings)
@@ -49,122 +57,131 @@ def _store_listings(contents: bytes, path: Path) -> dict[int, Record]:
     return listings
 
 
-def load_listings(path: Path = DATA_FILE) -> dict[int, Record]:
+def load_listings(path: Path = DATA_FILE) -> dict[int, dict]:
     """Load listings by ID. A missing file means the tracker is empty."""
     try:
-        contents = path.read_bytes()
+        with open(path, "rb") as file:
+            contents = file.read()
     except FileNotFoundError:
         return {}
     return _store_listings(contents, path)
 
 
-def _atomic_write(path: Path, contents: bytes) -> None:
-    """Write a complete file before replacing the destination."""
-    path = path.resolve()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False)
-    temporary_path = Path(temporary.name)
+def _draft_path(path: Path) -> Path:
+    """Name the draft beside the destination so it can be renamed in one step."""
+    return Path(f"{path}.tmp")
+
+
+def _open_draft(path: Path) -> tuple:
+    """Create a fresh draft before writing JSON or CSV."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    draft = _draft_path(path)
     try:
-        with temporary:
-            temporary.write(contents)
-            temporary.flush()
-            os.fsync(temporary.fileno())
-        temporary_path.replace(path)
-    finally:
-        temporary_path.unlink(missing_ok=True)
+        file = open(draft, "x", encoding="utf-8", newline="")
+    except OSError as error:
+        if draft.exists():
+            message = f"Temporary file {draft} already exists. Try again after the write finishes."
+            raise ValueError(message) from error
+        raise
+    return draft, file
 
 
-def save_listings(listings: Mapping[int, Record], path: Path = DATA_FILE) -> None:
-    """Save validated listings as a JSON array ordered by ID."""
+def save_listings(
+    listings: dict[int, dict], path: Path = DATA_FILE, previous: dict[int, dict] | None = None
+) -> None:
+    """Save a JSON array ordered by ID, checking the original listings before replacing it."""
     rows = [listings[listing_id] for listing_id in sorted(listings)]
-    contents = json.dumps(rows, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    _atomic_write(path, contents.encode("utf-8"))
-
-
-def _lock_file(path: Path) -> Path:
-    """Derive a single lock file even when the data path is a symlink."""
-    resolved = path.resolve()
-    return resolved.with_name(f"{resolved.name}.lock")
-
-
-@contextmanager
-def _store_lock(path: Path) -> Iterator[None]:
-    """Serialize writers across processes and release the lock on close."""
-    lock_path = _lock_file(path)
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+b") as lock_file:
-        if os.name == "nt":
-            import msvcrt
-
-            lock_file.seek(0)
-            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-        yield
-
-
-@contextmanager
-def edit_listings(path: Path = DATA_FILE) -> Iterator[dict[int, Record]]:
-    """Hold the store lock while a command loads, edits and saves listings."""
-    with _store_lock(path):
-        yield load_listings(path)
+    draft, file = _open_draft(path)
+    try:
+        with file:
+            if previous is not None and load_listings(path) != previous:
+                raise ValueError("The listings changed during this command. Run the command again.")
+            json.dump(rows, file, indent=2)
+            file.write("\n")
+        os.replace(draft, path)
+    except (OSError, ValueError, TypeError, KeyboardInterrupt):
+        os.replace(draft, f"{draft}.failed")
+        raise
 
 
 def import_listings(source: Path, path: Path = DATA_FILE) -> tuple[int, list[str]]:
     """Add valid rows in one save and return the count and reasons for skips."""
-    rows = _json_array(source.read_bytes(), f"Import file {source} is invalid")
+    with open(source, "rb") as file:
+        rows = _json_array(file.read(), f"Import file {source} is invalid")
+    original = load_listings(path)
+    listings = {**original}
     problems = []
     imported = 0
-    with edit_listings(path) as listings:
-        for number, row in enumerate(rows, start=1):
-            try:
-                record = _unique_listing(row, listings)
-            except ValueError as error:
-                problems.append(f"Row {number} skipped. {error}")
-                continue
-            listings[record["id"]] = record
-            imported += 1
-        if imported:
-            save_listings(listings, path)
+    for number, row in enumerate(rows, start=1):
+        try:
+            record = _unique_listing(row, listings)
+        except ValueError as error:
+            problems.append(f"Row {number} skipped. {error}")
+            continue
+        listings[record["id"]] = record
+        imported += 1
+    if imported:
+        save_listings(listings, path, previous=original)
     return imported, problems
 
 
-def export_csv(path: Path, rows: Iterable[Mapping[str, object]], fields: Sequence[str]) -> Path:
+def export_csv(path: Path, rows: list[dict], fields: tuple | list) -> Path:
     """Write named columns and rows as UTF-8 CSV."""
-    buffer = io.StringIO(newline="")
-    writer = csv.DictWriter(buffer, fieldnames=fields)
-    writer.writeheader()
-    writer.writerows(rows)
-    _atomic_write(path, buffer.getvalue().encode("utf-8"))
+    draft, file = _open_draft(path)
+    try:
+        with file:
+            writer = csv.DictWriter(file, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+        os.replace(draft, path)
+    except (OSError, ValueError, TypeError, KeyboardInterrupt):
+        os.replace(draft, f"{draft}.failed")
+        raise
     return path
 
 
 def export_listings(path: Path = EXPORT_FILE, data_file: Path = DATA_FILE) -> Path:
     """Export every listing with one column for each field in the schema."""
-    if path.resolve() in (data_file.resolve(), _lock_file(data_file).resolve()):
-        raise ValueError("Choose a CSV output path outside the tracker data and lock files.")
+    reserved_names = (data_file.name.lower(), _draft_path(data_file).name.lower())
+    if path.name.lower() in reserved_names:
+        raise ValueError("Choose a CSV output path outside the tracker data and temporary files.")
     listings = load_listings(data_file)
-    rows = (flatten_record(listings[key]) for key in sorted(listings))
+    if path.exists():
+        with open(path, "rb") as file:
+            if file.read().strip()[:1] == b"[":
+                raise ValueError("Choose a CSV output path that does not contain a listing store.")
+    rows = [flatten_record(listings[key]) for key in sorted(listings)]
     return export_csv(path, rows, FLAT_FIELDS)
 
 
 def backup(path: Path = DATA_FILE) -> Path:
     """Save an exact snapshot of a valid store in the adjacent backups directory."""
-    with _store_lock(path):
+    try:
+        with open(path, "rb") as file:
+            contents = file.read()
+    except FileNotFoundError as error:
+        raise ValueError("Nothing to back up yet. Add or import a listing first.") from error
+    _store_listings(contents, path)
+
+    directory = Path(os.path.dirname(path) or ".") / "backups"
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    base_name = f"{path.stem}_{stamp}"
+    destination = directory / f"{base_name}.json"
+    counter = 1
+    while True:
         try:
-            contents = path.read_bytes()
-        except FileNotFoundError as error:
-            raise ValueError("Nothing to back up yet. Add or import a listing first.") from error
-        _store_listings(contents, path)
-        directory = path.parent / "backups"
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        base_name = f"{path.stem}_{stamp}"
-        destination = directory / f"{base_name}.json"
-        counter = 1
-        while destination.exists() or destination.is_symlink():
+            file = open(destination, "xb")
+            break
+        except OSError:
+            if not destination.exists():
+                raise
             destination = directory / f"{base_name}_{counter}.json"
             counter += 1
-        _atomic_write(destination, contents)
+    try:
+        with file:
+            file.write(contents)
+    except (OSError, KeyboardInterrupt):
+        os.replace(destination, f"{destination}.failed")
+        raise
     return destination

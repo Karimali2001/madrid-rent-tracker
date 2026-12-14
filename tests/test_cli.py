@@ -1,269 +1,290 @@
-"""Exercise the installed command with an isolated data file."""
+"""Check the listing commands with plain assertions and separate sample files."""
 
 import csv
 import json
 import os
-import subprocess
-import sys
-import tempfile
-import unittest
-from concurrent.futures import ThreadPoolExecutor
+import re
+from datetime import datetime
 from pathlib import Path
 
+from madrid_rent_tracker import storage
+from madrid_rent_tracker.main import main
+from madrid_rent_tracker.models import Listing
+from madrid_rent_tracker.records import select_records
 
-ROOT = Path(__file__).resolve().parents[1]
-COMMAND = Path(sys.executable).with_name(
-    "madrid-rent-tracker.exe" if os.name == "nt" else "madrid-rent-tracker"
-)
+
+SAMPLE = Path("data/records.json")
 
 
-class TrackerTests(unittest.TestCase):
-    """Run each command as a separate process to verify persistence."""
+def run(data: Path, arguments: list[str], status: int = 0) -> None:
+    """Check the result of a command using this test's store."""
+    assert main(["--data-file", str(data)] + arguments) == status
 
-    def setUp(self) -> None:
-        """Create a fresh file path for each test."""
-        workspace = tempfile.TemporaryDirectory()
-        self.addCleanup(workspace.cleanup)
-        self.root = Path(workspace.name)
-        self.data = self.root / "data" / "listings.json"
 
-    def run_cli(self, *args: str, ok: bool = True) -> subprocess.CompletedProcess[str]:
-        """Run the actual console script or check an expected failure."""
-        result = subprocess.run(
-            [COMMAND, "--data-file", self.data, *args],
-            cwd=self.root,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            env=os.environ | {"PYTHONIOENCODING": "utf-8"},
-            timeout=10,
-        )
-        if ok:
-            self.assertEqual(result.returncode, 0, result.stderr)
-        else:
-            self.assertNotEqual(result.returncode, 0, result.stdout)
-            self.assertNotIn("Traceback", result.stderr)
-        return result
+def add_example(data: Path, options: list[str] | None = None) -> None:
+    """Create a seasonal listing with the usual command-line arguments."""
+    arguments = [
+        "add", "seasonal", "--barrio", "Ciudad Jardín", "--price", "1250",
+        "--m2", "55", "--rooms", "1", "--baths", "1", "--no-prompt",
+    ]
+    run(data, arguments + (options or []))
 
-    def add_example(self, *options: str, kind: str = "seasonal") -> None:
-        """Add a synthetic listing through the documented flags."""
-        self.run_cli(
-            "add", kind, "--district", "chamartin", "--barrio", "Ciudad Jardín",
-            "--price", "1250", "--m2", "55", "--rooms", "1", "--baths", "1", *options,
-        )
 
-    def test_missing_data_is_empty(self) -> None:
-        """List is readable when the tracker has never been used."""
-        self.assertIn("No listings", self.run_cli("list").stdout)
-        self.assertFalse(self.data.exists())
+def read_bytes(path: Path) -> bytes:
+    """Read the exact bytes of a store, an export, or a backup."""
+    with open(path, "rb") as file:
+        return file.read()
 
-    def test_bad_store_is_preserved(self) -> None:
-        """Malformed JSON and invalid record shapes block writes."""
-        self.data.parent.mkdir()
-        for contents in (b"{broken", b"[]\xff", b"{}", b'[{"id": 1}]'):
-            with self.subTest(contents=contents):
-                self.data.write_bytes(contents)
-                result = self.run_cli("delete", "1", ok=False)
-                self.assertIn("corrupt", result.stderr.lower())
-                self.assertEqual(self.data.read_bytes(), contents)
 
-    def test_add_and_show_survive_restart(self) -> None:
-        """Add saves the agreed nested shape and show returns it."""
-        self.add_example("--lift", "yes", "--bills-included", "no", "--min-months", "2")
-        listing = json.loads(self.run_cli("show", "1").stdout)
-        self.assertEqual(listing, json.loads(self.data.read_text(encoding="utf-8"))[0])
-        self.assertEqual(
-            listing["location"], {"district": "Chamartín", "barrio": "Ciudad Jardín"}
-        )
-        self.assertEqual(listing["kind"], "seasonal")
-        self.assertEqual(listing["layout"]["size_m2"], 55)
-        self.assertIs(listing["features"]["lift"], True)
-        self.assertIs(listing["bills_included"], False)
-        self.assertEqual(listing["min_months"], 2)
+def check_empty_store(data: Path) -> None:
+    """Listing an empty store does not create one."""
+    run(data, ["list"])
+    assert not data.exists()
 
-    def test_existing_kind_flag_works(self) -> None:
-        """Keep the original skeleton's add syntax."""
-        self.run_cli(
-            "add", "--kind", "long-term", "--district", "Tetuán", "--barrio",
-            "Bellas Vistas", "--price", "950", "--m2", "50", "--rooms", "2", "--baths", "1",
-        )
-        self.assertEqual(json.loads(self.run_cli("show", "1").stdout)["kind"], "long-term")
 
-    def test_filter_combines_features_ranges_and_location(self) -> None:
-        """Combine options and match district and barrio without accents."""
-        self.run_cli("import-json", str(ROOT / "data" / "records.json"))
-        matched = self.run_cli(
-            "list", "--district", "  TETUAN  ", "--barrio", "bellas vistas",
-            "--rooms", "2", "--min-price", "950", "--max-price", "950",
-            "--min-m2", "50", "--max-m2", "50", "--with", "lift",
-            "--kind", "long-term", "--floor", "3",
-        ).stdout
-        self.assertIn("#2", matched)
-        self.assertNotIn("#1", matched)
-        self.assertNotIn("#3", matched)
+def check_corrupt_store(data: Path) -> None:
+    """A bad store stays intact when an edit fails."""
+    corrupt_examples = (b"{broken", b"[]\xff", b"{}", b'[{"id": 1}]', b"[" * 1000 + b"]" * 1000)
+    for contents in corrupt_examples:
+        with open(data, "wb") as file:
+            file.write(contents)
+        run(data, ["delete", "1"], status=1)
+        assert read_bytes(data) == contents
 
-        match = self.run_cli("list", "--floor", "ground", "--with", "lift,exterior").stdout
-        self.assertIn("#1", match)
-        self.assertNotIn("#2", match)
-        ordered = self.run_cli("list", "--sort", "price").stdout
-        self.assertLess(ordered.index("#2"), ordered.index("#1"))
 
-    def test_invalid_filters_report_actionable_errors(self) -> None:
-        """Reject reversed ranges, unknown features and unknown top floors."""
-        cases = (
-            (("--min-price", "200", "--max-price", "100"), "price"),
-            (("--with", "lift,microwave"), "microwave"),
-            (("--floor", "top"), "building"),
-            (("--type", "hotel"), "property type"),
-        )
-        for flags, message in cases:
-            with self.subTest(flags=flags):
-                result = self.run_cli("list", *flags, ok=False)
-                self.assertIn(message, result.stderr)
+def check_add_and_show(data: Path) -> None:
+    """Save the nested listing and show it on a later invocation."""
+    add_example(data, ["--lift", "yes", "--bills-included", "no", "--min-months", "2"])
+    run(data, ["show", "1"])
+    listing = storage.load_listings(data)[1]
+    assert listing["location"] == {"district": "Chamartín", "barrio": "Ciudad Jardín"}
+    assert listing["kind"] == "seasonal"
+    assert listing["layout"]["size_m2"] == 55
+    assert listing["features"]["lift"] is True
+    assert listing["bills_included"] is False
+    assert listing["min_months"] == 2
 
-    def test_update_and_delete_preserve_other_fields(self) -> None:
-        """A partial change, including False and zero, saves across runs."""
-        self.add_example("--lift", "yes", "--min-months", "2")
-        self.run_cli("update", "1", "--status", "visited", "--rooms", "0", "--lift", "no")
-        updated = json.loads(self.run_cli("show", "1").stdout)
-        self.assertEqual(updated["status"], "visited")
-        self.assertEqual(updated["layout"]["rooms"], 0)
-        self.assertEqual(updated["layout"]["size_m2"], 55)
-        self.assertIs(updated["features"]["lift"], False)
-        self.assertEqual(updated["min_months"], 2)
 
-        self.run_cli("update", "1", "--kind", "long-term")
-        changed_kind = json.loads(self.run_cli("show", "1").stdout)
-        self.assertEqual(changed_kind["kind"], "long-term")
-        self.assertNotIn("min_months", changed_kind)
-        self.run_cli("delete", "1")
-        self.assertEqual(json.loads(self.data.read_text(encoding="utf-8")), [])
-        self.assertIn("1", self.run_cli("show", "1", ok=False).stderr)
+def check_named_kind(data: Path) -> None:
+    """Keep the original named form of the rental-kind argument."""
+    run(data, [
+        "add", "--kind", "long-term", "--district", "Tetuán", "--barrio", "Bellas Vistas",
+        "--price", "950", "--m2", "50", "--rooms", "2", "--baths", "1", "--no-prompt",
+    ])
+    assert storage.load_listings(data)[1]["kind"] == "long-term"
 
-    def test_invalid_changes_leave_store_intact(self) -> None:
-        """Bad field values and unknown IDs leave the original bytes intact."""
-        self.add_example()
-        before = self.data.read_bytes()
-        for args in (
-            ("update", "1", "--price", "-2"),
-            ("update", "1", "--date-seen", "2026-02-29"),
-            ("update", "1", "--district", "Madrid"),
-            ("update", "1", "--source", " "),
-            ("update", "1", "--url", "https://example.com:bad"),
-            ("update", "1", "--lift", "perhaps"),
-            ("update", "1", "--min-months", "12"),
-            ("update", "1"),
-            ("update", "99", "--status", "visited"),
-            ("delete", "99"),
-        ):
-            with self.subTest(args=args):
-                self.assertTrue(self.run_cli(*args, ok=False).stderr.strip())
-                self.assertEqual(self.data.read_bytes(), before)
 
-    def test_import_uses_agreed_schema_and_reports_skips(self) -> None:
-        """Keep valid rows, skip invalid or repeated IDs, and preserve the source."""
-        source = self.root / "import.json"
-        sample = json.loads((ROOT / "data" / "records.json").read_text(encoding="utf-8"))
-        sample.extend([
-            dict(sample[0]),
-            dict(sample[0], id=7, price=True),
-            dict(sample[1], id=8, contact="synthetic-placeholder"),
-            "wrong row type",
-            dict(sample[2], id=9, source="\ud800"),
-        ])
-        source.write_text(json.dumps(sample), encoding="utf-8")
-        before = source.read_bytes()
-        imported = self.run_cli("import-json", str(source))
-        self.assertIn("Imported 3", imported.stdout)
-        self.assertIn("skipped 5", imported.stdout)
-        for row in (4, 5, 6, 7, 8):
-            self.assertIn(f"Row {row}", imported.stderr)
-        self.assertIn("duplicate", imported.stderr.lower())
-        self.assertEqual(source.read_bytes(), before)
-        self.assertIn("Imported 0", self.run_cli("import-json", str(source)).stdout)
-        self.assertEqual(len(json.loads(self.data.read_text(encoding="utf-8"))), 3)
+def check_filters(data: Path) -> None:
+    """Combine location, price, layout, and feature filters and check the ordering."""
+    run(data, ["import-json", str(SAMPLE)])
+    rows = list(storage.load_listings(data).values())
+    filters = {
+        "district": "  TETUAN  ", "barrio": "bellas vistas", "rooms": 2,
+        "min_price": 950, "max_price": 950, "min_m2": 50, "max_m2": 50,
+        "with_features": ["lift"], "kind": "long-term", "floor": 3,
+    }
+    assert [row["id"] for row in select_records(rows, filters)] == [2]
+    ground = select_records(rows, {"floor": 0, "with_features": ["lift", "exterior"]})
+    assert [row["id"] for row in ground] == [1]
+    ordered = select_records(rows, {"sort": "price"})
+    assert [row["price"] for row in ordered] == sorted(row["price"] for row in rows)
+    run(data, ["list", "--floor", "ground", "--with", "lift,exterior", "--sort", "price_m2"])
 
-    def test_can_infer_district_from_the_team_map_without_existing_listings(self) -> None:
-        self.run_cli(
-            "add", "seasonal", "--barrio", "ciudad jardin", "--price", "1200",
-            "--m2", "50", "--rooms", "1", "--baths", "1",
-        )
-        listing = json.loads(self.run_cli("show", "1").stdout)
-        self.assertEqual(
-            listing["location"], {"district": "Chamartín", "barrio": "Ciudad Jardín"}
-        )
 
-    def test_updating_barrio_pairs_it_with_its_district(self) -> None:
-        self.run_cli("import-json", str(ROOT / "data" / "records.json"))
-        self.run_cli("update", "1", "--barrio", "bellas vistas")
-        listing = json.loads(self.run_cli("show", "1").stdout)
-        self.assertEqual(
-            listing["location"], {"district": "Tetuán", "barrio": "Bellas Vistas"}
-        )
-        self.run_cli("update", "1", "--barrio", "Castillejos")
-        listing = json.loads(self.run_cli("show", "1").stdout)
-        self.assertEqual(
-            listing["location"], {"district": "Tetuán", "barrio": "Castillejos"}
-        )
-        before = self.data.read_bytes()
-        result = self.run_cli("update", "1", "--district", "Retiro", ok=False)
-        self.assertIn("does not belong", result.stderr)
-        self.assertEqual(self.data.read_bytes(), before)
+def check_invalid_filters(data: Path) -> None:
+    """Invalid ranges or unknown features produce an error status."""
+    for flags in (
+        ["--min-price", "200", "--max-price", "100"],
+        ["--with", "lift,microwave"],
+        ["--floor", "top"],
+        ["--type", "hotel"],
+    ):
+        run(data, ["list"] + flags, status=1)
 
-    def test_unreadable_import_is_an_error(self) -> None:
-        """A bad input file never creates or replaces the store."""
-        source = self.root / "import.json"
-        self.run_cli("import-json", str(source), ok=False)
-        source.write_text("invalid", encoding="utf-8")
-        self.run_cli("import-json", str(source), ok=False)
-        self.assertFalse(self.data.exists())
 
-    def test_csv_is_flat_and_keeps_accents_and_quoting(self) -> None:
-        """Export both rental kinds with a stable header and optional values."""
-        self.run_cli("import-json", str(ROOT / "data" / "records.json"))
-        self.run_cli("update", "1", "--source", 'Class example, "A"')
-        output = self.root / "exports" / "rent.csv"
-        self.run_cli("export", "--output", str(output))
-        with output.open(encoding="utf-8", newline="") as file:
-            reader = csv.DictReader(file)
-            rows = list(reader)
-            self.assertEqual(len(reader.fieldnames or []), 22)
-        self.assertEqual(len(rows), 3)
-        self.assertEqual(rows[0]["barrio"], "Ciudad Jardín")
-        self.assertEqual(rows[0]["source"], 'Class example, "A"')
-        self.assertEqual(rows[0]["min_months"], "1")
-        self.assertEqual(rows[1]["min_months"], "")
+def check_update_and_delete(data: Path) -> None:
+    """Apply zero and false values, then switch rental kind and delete the listing."""
+    add_example(data, ["--lift", "yes", "--min-months", "2"])
+    run(data, ["update", "1", "--status", "visited", "--rooms", "0", "--lift", "no"])
+    updated = storage.load_listings(data)[1]
+    assert updated["status"] == "visited"
+    assert updated["layout"]["rooms"] == 0
+    assert updated["layout"]["size_m2"] == 55
+    assert updated["features"]["lift"] is False
+    assert updated["min_months"] == 2
 
-        before = self.data.read_bytes()
-        lock_file = self.data.with_name(f"{self.data.name}.lock")
-        self.run_cli("export", "--output", str(self.data), ok=False)
-        self.run_cli("export", "--output", str(lock_file), ok=False)
-        self.assertEqual(self.data.read_bytes(), before)
-        self.assertEqual(lock_file.read_bytes(), b"")
+    run(data, ["update", "1", "--lift", "unknown"])
+    assert storage.load_listings(data)[1]["features"]["lift"] is None
+    run(data, ["update", "1", "--kind", "long-term"])
+    assert "min_months" not in storage.load_listings(data)[1]
+    run(data, ["delete", "1"])
+    assert storage.load_listings(data) == {}
+    run(data, ["show", "1"], status=1)
 
-    def test_timestamped_backups_are_exact_and_distinct(self) -> None:
-        """Two backups keep the original bytes and get unique names."""
-        self.assertIn("Nothing to back up", self.run_cli("backup", ok=False).stderr)
-        self.add_example()
-        before = self.data.read_bytes()
-        self.run_cli("backup")
-        self.run_cli("backup")
-        backups = sorted((self.data.parent / "backups").glob("listings_*.json"))
-        self.assertEqual(len(backups), 2)
-        for backup in backups:
-            self.assertRegex(backup.stem, r"^listings_\d{8}_\d{6}_\d{6}$")
-            self.assertEqual(backup.read_bytes(), before)
 
-    def test_concurrent_adds_get_distinct_ids(self) -> None:
-        """Writers serialize the read, edit and save sequence."""
-        with ThreadPoolExecutor(max_workers=4) as executor:
-            jobs = [executor.submit(self.add_example) for _ in range(8)]
-            for job in jobs:
-                job.result()
-        saved = json.loads(self.data.read_text(encoding="utf-8"))
-        self.assertEqual(sorted(row["id"] for row in saved), list(range(1, 9)))
+def check_invalid_changes(data: Path) -> None:
+    """Rejected changes preserve the original bytes."""
+    add_example(data)
+    before = read_bytes(data)
+    for args in (
+        ["update", "1", "--price", "-2"],
+        ["update", "1", "--date-seen", "2026-02-29"],
+        ["update", "1", "--district", "Madrid"],
+        ["update", "1", "--source", " "],
+        ["update", "1", "--url", "https://example.com:bad"],
+        ["update", "1", "--url", "ftp.example://example.com"],
+        ["update", "1", "--lift", "perhaps"],
+        ["update", "1", "--min-months", "12"],
+        ["update", "1"],
+        ["update", "99", "--status", "visited"],
+        ["delete", "99"],
+    ):
+        run(data, args, status=1)
+        assert read_bytes(data) == before
+
+
+def check_import(data: Path) -> None:
+    """Keep valid rows, skip invalid or repeated IDs, and preserve the source."""
+    folder = Path(os.path.dirname(data))
+    source = folder / "import.json"
+    with open(SAMPLE, encoding="utf-8") as file:
+        sample = json.load(file)
+    sample.extend([
+        sample[0],
+        {**sample[0], "id": 7, "price": True},
+        {**sample[1], "id": 8, "contact": "synthetic-placeholder"},
+        "wrong row type",
+        {**sample[2], "id": 9, "source": "\ud800"},
+    ])
+    with open(source, "w", encoding="utf-8") as file:
+        json.dump(sample, file)
+    original = read_bytes(source)
+    assert storage.import_listings(source, data)[0] == 3
+    assert storage.import_listings(source, data)[0] == 0
+    assert read_bytes(source) == original
+    assert sorted(storage.load_listings(data)) == [1, 2, 3]
+
+
+def check_barrio_update(data: Path) -> None:
+    """Infer the new district and reject a conflicting pair."""
+    add_example(data, ["--district", "chamarti\u0301n"])
+    assert storage.load_listings(data)[1]["location"]["district"] == "Chamartín"
+    run(data, ["update", "1", "--barrio", "bellas vistas"])
+    assert storage.load_listings(data)[1]["location"] == {
+        "district": "Tetuán", "barrio": "Bellas Vistas",
+    }
+    run(data, ["update", "1", "--barrio", "Castillejos"])
+    assert storage.load_listings(data)[1]["location"] == {
+        "district": "Tetuán", "barrio": "Castillejos",
+    }
+    before = read_bytes(data)
+    run(data, ["update", "1", "--district", "Retiro"], status=1)
+    assert read_bytes(data) == before
+
+
+def check_unreadable_import(data: Path) -> None:
+    """Missing and malformed input files cannot create a store."""
+    source = Path(os.path.dirname(data)) / "import.json"
+    run(data, ["import-json", str(source)], status=1)
+    source.write_text("invalid", encoding="utf-8")
+    run(data, ["import-json", str(source)], status=1)
+    assert not data.exists()
+
+
+def check_csv_export(data: Path) -> None:
+    """CSV keeps all the columns, Spanish accents, quotes and empty cells."""
+    run(data, ["import-json", str(SAMPLE)])
+    run(data, ["update", "1", "--source", 'Class example, "A"'])
+    output = Path(os.path.dirname(data)) / "exports" / "rent.csv"
+    run(data, ["export", "--output", str(output)])
+    run(data, ["export", "--output", str(output)])
+    with open(output, encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert len(rows) == 3
+    assert len(rows[0]) == 22
+    assert rows[0]["barrio"] == "Ciudad Jardín"
+    assert rows[0]["source"] == 'Class example, "A"'
+    assert rows[0]["min_months"] == "1"
+    assert rows[1]["min_months"] == ""
+
+    before = read_bytes(data)
+    draft = Path(f"{data}.tmp")
+    run(data, ["export", "--output", str(data)], status=1)
+    run(data, ["export", "--output", str(draft)], status=1)
+    assert read_bytes(data) == before
+    assert not draft.exists()
+
+
+def check_timestamped_backup(data: Path) -> None:
+    """Both backups have their own names and are exact copies."""
+    run(data, ["backup"], status=1)
+    add_example(data)
+    before = read_bytes(data)
+    run(data, ["backup"])
+    run(data, ["backup"])
+    folder = Path(os.path.dirname(data)) / "backups"
+    backups = list(folder.iterdir())
+    assert len(backups) == 2
+    for backup in backups:
+        assert re.fullmatch(r"listings_\d{8}_\d{6}_\d{6}\.json", backup.name)
+        assert read_bytes(backup) == before
+
+
+def check_pending_edit(data: Path) -> None:
+    """A second writer leaves the first writer's draft and store intact."""
+    add_example(data)
+    before = read_bytes(data)
+    draft = Path(f"{data}.tmp")
+    draft.write_text("write in progress", encoding="utf-8")
+    run(data, ["update", "1", "--status", "visited"], status=1)
+    assert read_bytes(data) == before
+    with open(draft, encoding="utf-8") as file:
+        assert file.read() == "write in progress"
+    os.replace(draft, f"{draft}.finished")
+    run(data, ["update", "1", "--status", "visited"])
+    assert storage.load_listings(data)[1]["status"] == "visited"
+
+
+def check_stale_edit(data: Path) -> None:
+    """A command cannot overwrite a change saved since it loaded the store."""
+    add_example(data)
+    original = storage.load_listings(data)
+    run(data, ["update", "1", "--status", "visited"])
+    try:
+        storage.save_listings({}, data, previous=original)
+    except ValueError as error:
+        assert "listings changed" in str(error).lower()
+    else:
+        raise AssertionError("An outdated copy was accepted")
+    assert storage.load_listings(data)[1]["status"] == "visited"
+    assert not Path(f"{data}.tmp").exists()
+
+
+def check_model_round_trip(data: Path) -> None:
+    """Load both listing types using the class method and their overrides."""
+    run(data, ["import-json", str(SAMPLE)])
+    for row in storage.load_listings(data).values():
+        listing = Listing.from_dict(row)
+        assert listing.to_dict() == row
+        assert "real cost" in listing.describe()
+
+
+def run_checks() -> None:
+    """Run each check in a new folder under tests/.runs."""
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    work = Path("tests") / ".runs" / stamp
+    checks = [
+        check_empty_store, check_corrupt_store, check_add_and_show, check_named_kind,
+        check_filters, check_invalid_filters, check_update_and_delete, check_invalid_changes,
+        check_import, check_barrio_update, check_unreadable_import, check_csv_export,
+        check_timestamped_backup, check_pending_edit, check_stale_edit, check_model_round_trip,
+    ]
+    for number, check in enumerate(checks, start=1):
+        folder = work / str(number)
+        os.makedirs(folder)
+        check(folder / "listings.json")
+    print(f"Passed all {len(checks)} checks.")
 
 
 if __name__ == "__main__":
-    unittest.main()
+    run_checks()

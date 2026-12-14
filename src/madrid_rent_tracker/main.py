@@ -8,77 +8,20 @@ from . import commands, storage
 from .records import FILTER_FEATURES, KINDS, STATUSES
 
 
-def _nonnegative_integer(text: str) -> int:
-    """Parse a whole number that can be zero."""
-    try:
-        value = int(text)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError("Use a whole number.") from error
-    if value < 0:
-        raise argparse.ArgumentTypeError("Use zero or a positive whole number.")
-    return value
-
-
-def _positive_integer(text: str) -> int:
-    """Parse a whole number greater than zero."""
-    value = _nonnegative_integer(text)
-    if value == 0:
-        raise argparse.ArgumentTypeError("Use a positive whole number.")
-    return value
-
-
-def _parse_feature_filter(text: str) -> tuple[str, ...]:
-    """Read comma-separated feature names."""
-    features = tuple(part.strip().lower().replace("-", "_") for part in text.split(","))
-    unknown = set(features) - set(FILTER_FEATURES)
-    if unknown:
-        raise argparse.ArgumentTypeError(f"Unknown feature(s) {', '.join(map(repr, sorted(unknown)))}.")
-    return features
-
-
-def _parse_floor_filter(text: str) -> int:
-    """Handle named ground-floor searches or match an exact floor number."""
-    value = text.strip().casefold()
-    if value == "ground":
-        return 0
-    if value in ("top", "middle"):
-        raise argparse.ArgumentTypeError(
-            "This filter needs building height. Use ground or an exact floor number."
-        )
-    try:
-        return int(value)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError("Use ground or an exact floor number.") from error
-
-
-def _listing_options(parser: argparse.ArgumentParser, *, creating: bool = False) -> None:
+def _listing_options(parser: argparse.ArgumentParser) -> None:
     """Declare the shared editable fields for add and update."""
-    parser.add_argument("--barrio", required=creating, default=argparse.SUPPRESS)
-    parser.add_argument(
-        "--district", default=argparse.SUPPRESS,
-        help="Required when adding the first listing for a barrio",
-    )
-    parser.add_argument("--price", type=_positive_integer, required=creating, default=argparse.SUPPRESS)
-    parser.add_argument(
-        "--m2", dest="size_m2", type=_positive_integer, required=creating, default=argparse.SUPPRESS
-    )
-    parser.add_argument(
-        "--rooms", type=_nonnegative_integer, required=creating, default=argparse.SUPPRESS
-    )
-    parser.add_argument(
-        "--baths", dest="bathrooms", type=_positive_integer, required=creating, default=argparse.SUPPRESS
-    )
-    parser.add_argument("--type", dest="property_type", default=argparse.SUPPRESS)
-    parser.add_argument("--source", default=argparse.SUPPRESS)
-    parser.add_argument("--status", choices=STATUSES, default=argparse.SUPPRESS)
-    parser.add_argument("--date-seen", metavar="YYYY-MM-DD", default=argparse.SUPPRESS)
-    for field, (convert, hint) in commands.OPTIONAL_OPTIONS.items():
-        parser.add_argument(
-            f"--{field.replace('_', '-')}",
-            type=convert,
-            metavar=hint,
-            default=argparse.SUPPRESS,
-        )
+    parser.add_argument("--barrio")
+    parser.add_argument("--district", help="Madrid district, inferred when the barrio is known")
+    parser.add_argument("--price", type=int)
+    parser.add_argument("--m2", dest="size_m2", type=int)
+    parser.add_argument("--rooms", type=int)
+    parser.add_argument("--baths", dest="bathrooms", type=int)
+    parser.add_argument("--type", dest="property_type")
+    parser.add_argument("--source")
+    parser.add_argument("--status", help="Listing status (seen, contacted, visited or rejected)")
+    parser.add_argument("--date-seen", help="Date first seen (YYYY-MM-DD)")
+    for field, hint in commands.OPTIONAL_OPTIONS.items():
+        parser.add_argument(f"--{field.replace('_', '-')}", help=f"{hint} or unknown")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -92,50 +35,45 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    add = subparsers.add_parser("add", help="Add a listing")
-    kind = add.add_mutually_exclusive_group(required=True)
-    kind.add_argument("rental_kind", nargs="?", choices=KINDS)
-    kind.add_argument("--kind", choices=KINDS, default=argparse.SUPPRESS)
+    add = subparsers.add_parser(
+        "add", help="Add a listing",
+        description="Add a long-term or seasonal listing. Put the kind after add or use --kind.",
+    )
+    add.add_argument("--kind", help="long-term or seasonal")
     add.add_argument("--no-prompt", action="store_true", help="Skip interactive questions")
-    _listing_options(add, creating=True)
-    add.set_defaults(handler=commands.add_listing)
+    _listing_options(add)
 
     import_json = subparsers.add_parser("import-json", help="Import listings from a JSON file")
     import_json.add_argument("source_file", type=Path)
-    import_json.set_defaults(handler=commands.import_json)
 
     search = subparsers.add_parser("list", help="List listings with filters")
     search.add_argument("--district")
     search.add_argument("--barrio")
-    search.add_argument("--min-price", type=_nonnegative_integer)
-    search.add_argument("--max-price", type=_nonnegative_integer)
-    search.add_argument("--min-m2", type=_nonnegative_integer)
-    search.add_argument("--max-m2", type=_nonnegative_integer)
+    search.add_argument("--min-price", type=int)
+    search.add_argument("--max-price", type=int)
+    search.add_argument("--min-m2", type=int)
+    search.add_argument("--max-m2", type=int)
     search.add_argument("--type", dest="property_type")
-    search.add_argument("--rooms", type=_nonnegative_integer, help="Minimum rooms, or 0 for studios")
-    search.add_argument("--baths", dest="bathrooms", type=_positive_integer, help="Minimum bathrooms")
-    search.add_argument("--kind", choices=KINDS)
+    search.add_argument("--rooms", type=int, help="Minimum rooms, or 0 for studios")
+    search.add_argument("--baths", dest="bathrooms", type=int, help="Minimum bathrooms")
+    search.add_argument("--kind", help="long-term or seasonal")
     search.add_argument(
-        "--with", dest="with_features", type=_parse_feature_filter, default=(),
-        metavar="FEATURES", help=f"Comma-separated features ({', '.join(FILTER_FEATURES)})",
+        "--with", dest="with_features",
+        help=f"Comma-separated features ({', '.join(FILTER_FEATURES)})",
     )
-    search.add_argument("--floor", type=_parse_floor_filter, help="Ground or an exact floor number")
-    search.add_argument("--sort", choices=("id", "price", "price_m2", "size", "newest"), default="id")
-    search.set_defaults(handler=commands.list_listings)
+    search.add_argument("--floor", help="Ground or an exact floor number")
+    search.add_argument("--sort", default="id", help="id, price, price_m2, size or newest")
 
     show = subparsers.add_parser("show", help="Show one listing")
-    show.add_argument("listing_id", type=_positive_integer)
-    show.set_defaults(handler=commands.show_listing)
+    show.add_argument("listing_id", type=int)
 
     update = subparsers.add_parser("update", help="Update a listing")
-    update.add_argument("listing_id", type=_positive_integer)
-    update.add_argument("--kind", choices=KINDS, default=argparse.SUPPRESS)
+    update.add_argument("listing_id", type=int)
+    update.add_argument("--kind", help="long-term or seasonal")
     _listing_options(update)
-    update.set_defaults(handler=commands.update_listing)
 
     delete = subparsers.add_parser("delete", help="Delete a listing")
-    delete.add_argument("listing_id", type=_positive_integer)
-    delete.set_defaults(handler=commands.delete_listing)
+    delete.add_argument("listing_id", type=int)
 
     subparsers.add_parser("report", help="Run a report")
 
@@ -144,21 +82,76 @@ def build_parser() -> argparse.ArgumentParser:
         "--output", type=Path, default=storage.EXPORT_FILE,
         help=f"CSV output path (default {storage.EXPORT_FILE})",
     )
-    export.set_defaults(handler=commands.export_listings)
 
-    backup = subparsers.add_parser("backup", help="Make a timestamped backup")
-    backup.set_defaults(handler=commands.backup_listings)
+    subparsers.add_parser("backup", help="Make a timestamped backup")
     return parser
+
+
+def _add_arguments(argv: list[str], parser: argparse.ArgumentParser) -> list[str]:
+    """Read `add KIND` as `add --kind KIND` before parsing the options."""
+    if not argv:
+        return argv
+    command = 0
+    option = argv[0].split("=")[0]
+    if option == "--data-file":
+        command = 1 if "=" in argv[0] else 2
+    kind_index = command + 1
+    if len(argv) <= kind_index or argv[command] != "add" or argv[kind_index][:1] == "-":
+        return argv
+    for argument in argv[kind_index + 1:]:
+        if argument.split("=")[0] == "--kind":
+            parser.error("Provide the rental kind only once.")
+    return argv[:kind_index] + ["--kind"] + argv[kind_index:]
+
+
+def _check_options(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    """Use ordinary conditions to check command-specific options."""
+    if args.command == "add":
+        if args.kind is None:
+            parser.error("Provide a rental kind as the first argument to add or with --kind.")
+        required = {
+            "--barrio": args.barrio, "--price": args.price, "--m2": args.size_m2,
+            "--rooms": args.rooms, "--baths": args.bathrooms,
+        }
+        missing = [flag for flag, value in required.items() if value is None]
+        if missing:
+            parser.error(f"add requires {', '.join(missing)}.")
+    if args.command in ("add", "list", "update"):
+        if args.kind is not None and args.kind not in KINDS:
+            parser.error("Use long-term or seasonal for the rental kind.")
+    if args.command in ("add", "update"):
+        if args.status is not None and args.status not in STATUSES:
+            parser.error("Use seen, contacted, visited or rejected for the status.")
+    if args.command == "list" and args.sort not in ("id", "price", "price_m2", "size", "newest"):
+        parser.error("Sort by id, price, price_m2, size or newest.")
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run a command and convert input or file errors to terminal messages."""
-    args = build_parser().parse_args(argv)
-    if args.command == "report":
-        print("report is not implemented yet.")
-        return 0
+    parser = build_parser()
+    arguments = sys.argv[1:] if argv is None else argv
+    args = parser.parse_args(_add_arguments(arguments, parser))
+    _check_options(args, parser)
+
     try:
-        args.handler(args)
+        if args.command == "add":
+            commands.add_listing(args)
+        elif args.command == "import-json":
+            commands.import_json(args)
+        elif args.command == "list":
+            commands.list_listings(args)
+        elif args.command == "show":
+            commands.show_listing(args)
+        elif args.command == "update":
+            commands.update_listing(args)
+        elif args.command == "delete":
+            commands.delete_listing(args)
+        elif args.command == "export":
+            commands.export_listings(args)
+        elif args.command == "backup":
+            commands.backup_listings(args)
+        elif args.command == "report":
+            print("report is not implemented yet.")
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
@@ -169,4 +162,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

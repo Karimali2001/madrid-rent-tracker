@@ -1,7 +1,5 @@
 """Listing, LongTermRental and SeasonalRental classes."""
 
-from __future__ import annotations
-
 from madrid_rent_tracker.validators import normalize_district
 
 BILLS_PER_M2 = 2  # our estimate: euros per m² each month
@@ -59,7 +57,7 @@ class Listing:
         
         
     @classmethod
-    def from_dict(cls, data: dict) -> Listing:
+    def from_dict(cls, data: dict) -> "Listing":
         """Create the right kind of listing from a clean dictionary."""
         if data["kind"] == "seasonal":
             return SeasonalRental(data)
@@ -174,7 +172,3 @@ class SeasonalRental(Listing):
         data["min_months"] = self.min_months
         
         return data
-    
-    
-    
-    
