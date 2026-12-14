@@ -1,0 +1,1140 @@
+[
+  {
+    "id": 1,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-25",
+    "status": "seen",
+    "price": 1350,
+    "location": {
+      "barrio": "Sol",
+      "district": "Centro"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 48,
+      "rooms": 1,
+      "bathrooms": 1,
+      "floor": 3,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 2,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-30",
+    "status": "contacted",
+    "price": 1150,
+    "location": {
+      "barrio": "Embajadores",
+      "district": "Centro"
+    },
+    "layout": {
+      "property_type": "apartamento",
+      "size_m2": 40,
+      "rooms": 1,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": false
+    },
+    "features": {
+      "lift": false,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    },
+    "bills_included": true,
+    "min_months": 3
+  },
+  {
+    "id": 3,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-05",
+    "status": "seen",
+    "price": 1500,
+    "location": {
+      "barrio": "Universidad",
+      "district": "Centro"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 62,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 4,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 4,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-10",
+    "status": "visited",
+    "price": 1650,
+    "location": {
+      "barrio": "Palacio",
+      "district": "Centro"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 60,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 1,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": null,
+      "parking": false
+    },
+    "bills_included": false,
+    "min_months": 6
+  },
+  {
+    "id": 5,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-22",
+    "status": "seen",
+    "price": 980,
+    "location": {
+      "barrio": "Justicia",
+      "district": "Centro"
+    },
+    "layout": {
+      "property_type": "estudio",
+      "size_m2": 45,
+      "rooms": 1,
+      "bathrooms": 1,
+      "floor": 0,
+      "exterior": false
+    },
+    "features": {
+      "lift": false,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 6,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-27",
+    "status": "rejected",
+    "price": 1050,
+    "location": {
+      "barrio": "Cuatro Caminos",
+      "district": "Tetuán"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 52,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 7,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-02",
+    "status": "seen",
+    "price": 900,
+    "location": {
+      "barrio": "Bellas Vistas",
+      "district": "Tetuán"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 50,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 1,
+      "exterior": false
+    },
+    "features": {
+      "lift": false,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 8,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-07",
+    "status": "seen",
+    "price": 950,
+    "location": {
+      "barrio": "Berruguete",
+      "district": "Tetuán"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 45,
+      "rooms": 1,
+      "bathrooms": 1,
+      "floor": 3,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": null,
+      "parking": false
+    },
+    "bills_included": true,
+    "min_months": 2
+  },
+  {
+    "id": 9,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-12",
+    "status": "contacted",
+    "price": 1450,
+    "location": {
+      "barrio": "Castillejos",
+      "district": "Tetuán"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 65,
+      "rooms": 2,
+      "bathrooms": 2,
+      "floor": 7,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": true
+    }
+  },
+  {
+    "id": 10,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-24",
+    "status": "seen",
+    "price": 1600,
+    "location": {
+      "barrio": "Trafalgar",
+      "district": "Chamberí"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 65,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 3,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 11,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-29",
+    "status": "visited",
+    "price": 1250,
+    "location": {
+      "barrio": "Arapiles",
+      "district": "Chamberí"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 60,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": false
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 12,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-04",
+    "status": "seen",
+    "price": 1300,
+    "location": {
+      "barrio": "Gaztambide",
+      "district": "Chamberí"
+    },
+    "layout": {
+      "property_type": "apartamento",
+      "size_m2": 50,
+      "rooms": 1,
+      "bathrooms": 1,
+      "floor": 5,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    },
+    "bills_included": true,
+    "min_months": 1
+  },
+  {
+    "id": 13,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-09",
+    "status": "rejected",
+    "price": 2300,
+    "location": {
+      "barrio": "Almagro",
+      "district": "Chamberí"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 90,
+      "rooms": 3,
+      "bathrooms": 2,
+      "floor": 4,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": true
+    }
+  },
+  {
+    "id": 14,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-21",
+    "status": "seen",
+    "price": 1250,
+    "location": {
+      "barrio": "Guindalera",
+      "district": "Salamanca"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 60,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 15,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-26",
+    "status": "seen",
+    "price": 1800,
+    "location": {
+      "barrio": "Goya",
+      "district": "Salamanca"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 70,
+      "rooms": 2,
+      "bathrooms": 2,
+      "floor": 5,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 16,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-01",
+    "status": "contacted",
+    "price": 1900,
+    "location": {
+      "barrio": "Recoletos",
+      "district": "Salamanca"
+    },
+    "layout": {
+      "property_type": "ático",
+      "size_m2": 55,
+      "rooms": 1,
+      "bathrooms": 1,
+      "floor": 6,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": false
+    },
+    "bills_included": false,
+    "min_months": 3
+  },
+  {
+    "id": 17,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-06",
+    "status": "seen",
+    "price": 1200,
+    "location": {
+      "barrio": "Prosperidad",
+      "district": "Chamartín"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 60,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 3,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 18,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-11",
+    "status": "visited",
+    "price": 1250,
+    "location": {
+      "barrio": "Ciudad Jardín",
+      "district": "Chamartín"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 55,
+      "rooms": 1,
+      "bathrooms": 1,
+      "floor": 0,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    },
+    "bills_included": true,
+    "min_months": 1
+  },
+  {
+    "id": 19,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-23",
+    "status": "seen",
+    "price": 1750,
+    "location": {
+      "barrio": "Hispanoamérica",
+      "district": "Chamartín"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 85,
+      "rooms": 3,
+      "bathrooms": 2,
+      "floor": 6,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": true
+    }
+  },
+  {
+    "id": 20,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-28",
+    "status": "rejected",
+    "price": 1500,
+    "location": {
+      "barrio": "Ibiza",
+      "district": "Retiro"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 70,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 4,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 21,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-03",
+    "status": "seen",
+    "price": 1100,
+    "location": {
+      "barrio": "Adelfas",
+      "district": "Retiro"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 58,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 1,
+      "exterior": null
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 22,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-08",
+    "status": "seen",
+    "price": 1150,
+    "location": {
+      "barrio": "Delicias",
+      "district": "Arganzuela"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 60,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 23,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-20",
+    "status": "contacted",
+    "price": 1200,
+    "location": {
+      "barrio": "Legazpi",
+      "district": "Arganzuela"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 55,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 5,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": true
+    },
+    "bills_included": true,
+    "min_months": 6
+  },
+  {
+    "id": 24,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-25",
+    "status": "seen",
+    "price": 1400,
+    "location": {
+      "barrio": "Argüelles",
+      "district": "Moncloa-Aravaca"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 68,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 3,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 25,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-30",
+    "status": "visited",
+    "price": 750,
+    "location": {
+      "barrio": "Ciudad Universitaria",
+      "district": "Moncloa-Aravaca"
+    },
+    "layout": {
+      "property_type": "estudio",
+      "size_m2": 30,
+      "rooms": 0,
+      "bathrooms": 1,
+      "floor": 1,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": null,
+      "parking": false
+    },
+    "bills_included": true,
+    "min_months": 9
+  },
+  {
+    "id": 26,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-05",
+    "status": "seen",
+    "price": 850,
+    "location": {
+      "barrio": "Aluche",
+      "district": "Latina"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 65,
+      "rooms": 3,
+      "bathrooms": 1,
+      "floor": 4,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 27,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-10",
+    "status": "rejected",
+    "price": 950,
+    "location": {
+      "barrio": "Puerta del Ángel",
+      "district": "Latina"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 60,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": true
+    },
+    "features": {
+      "lift": false,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 28,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-22",
+    "status": "seen",
+    "price": 800,
+    "location": {
+      "barrio": "Opañel",
+      "district": "Carabanchel"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 58,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 1,
+      "exterior": true
+    },
+    "features": {
+      "lift": false,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 29,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-27",
+    "status": "seen",
+    "price": 900,
+    "location": {
+      "barrio": "Vista Alegre",
+      "district": "Carabanchel"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 62,
+      "rooms": 3,
+      "bathrooms": 1,
+      "floor": 3,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": false
+    }
+  },
+  {
+    "id": 30,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-02",
+    "status": "contacted",
+    "price": 750,
+    "location": {
+      "barrio": "Almendrales",
+      "district": "Usera"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 50,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 31,
+    "kind": "seasonal",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-07",
+    "status": "seen",
+    "price": 820,
+    "location": {
+      "barrio": "Moscardó",
+      "district": "Usera"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 48,
+      "rooms": 1,
+      "bathrooms": 1,
+      "floor": 1,
+      "exterior": false
+    },
+    "features": {
+      "lift": false,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    },
+    "bills_included": true,
+    "min_months": 4
+  },
+  {
+    "id": 32,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-12",
+    "status": "visited",
+    "price": 900,
+    "location": {
+      "barrio": "Zofío",
+      "district": "Usera"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 50,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 3,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": false
+    }
+  },
+  {
+    "id": 33,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-24",
+    "status": "seen",
+    "price": 800,
+    "location": {
+      "barrio": "Numancia",
+      "district": "Puente de Vallecas"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 55,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": true
+    },
+    "features": {
+      "lift": false,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 34,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-29",
+    "status": "rejected",
+    "price": 950,
+    "location": {
+      "barrio": "Palomeras Bajas",
+      "district": "Puente de Vallecas"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 75,
+      "rooms": 3,
+      "bathrooms": 1,
+      "floor": 5,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": true
+    }
+  },
+  {
+    "id": 35,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-04",
+    "status": "seen",
+    "price": 950,
+    "location": {
+      "barrio": "Pueblo Nuevo",
+      "district": "Ciudad Lineal"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 60,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 1,
+      "exterior": true
+    },
+    "features": {
+      "lift": false,
+      "furnished": true,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 36,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-09",
+    "status": "seen",
+    "price": 1000,
+    "location": {
+      "barrio": "Ventas",
+      "district": "Ciudad Lineal"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 58,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 4,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": true,
+      "air_conditioning": true,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 37,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-21",
+    "status": "contacted",
+    "price": 1150,
+    "location": {
+      "barrio": "Canillas",
+      "district": "Hortaleza"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 75,
+      "rooms": 3,
+      "bathrooms": 2,
+      "floor": 3,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": true
+    }
+  },
+  {
+    "id": 38,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-11-26",
+    "status": "seen",
+    "price": 1050,
+    "location": {
+      "barrio": "Pilar",
+      "district": "Fuencarral-El Pardo"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 70,
+      "rooms": 3,
+      "bathrooms": 1,
+      "floor": 6,
+      "exterior": true
+    },
+    "features": {
+      "lift": true,
+      "furnished": false,
+      "air_conditioning": null,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 39,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-01",
+    "status": "visited",
+    "price": 700,
+    "location": {
+      "barrio": "Villaverde Alto",
+      "district": "Villaverde"
+    },
+    "layout": {
+      "property_type": "piso",
+      "size_m2": 60,
+      "rooms": 2,
+      "bathrooms": 1,
+      "floor": 2,
+      "exterior": true
+    },
+    "features": {
+      "lift": false,
+      "furnished": false,
+      "air_conditioning": false,
+      "terrace": false,
+      "parking": false
+    }
+  },
+  {
+    "id": 40,
+    "kind": "long-term",
+    "source": "invented",
+    "url": null,
+    "date_seen": "2026-12-06",
+    "status": "seen",
+    "price": 1300,
+    "location": {
+      "barrio": "Alameda de Osuna",
+      "district": "Barajas"
+    },
+    "layout": {
+      "property_type": "casa o chalet",
+      "size_m2": 95,
+      "rooms": 3,
+      "bathrooms": 2,
+      "floor": 0,
+      "exterior": true
+    },
+    "features": {
+      "lift": false,
+      "furnished": false,
+      "air_conditioning": true,
+      "terrace": true,
+      "parking": true
+    }
+  }
+]

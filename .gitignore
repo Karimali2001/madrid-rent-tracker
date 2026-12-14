@@ -12,3 +12,11 @@ wheels/
 # OS files
 .DS_Store
 Thumbs.db
+
+
+# Data made by the tool
+data/records.json
+data/backups/*
+!data/backups/.gitkeep
+exports/*
+!exports/.gitkeep

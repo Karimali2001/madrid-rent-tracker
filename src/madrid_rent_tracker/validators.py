@@ -92,11 +92,11 @@ def parse_price(raw: Any) -> int:
     if re.search(r"(^|\s)-\s*\d", text):
         raise ValueError("Price cannot be negative.")
 
-    # Match European thousands-dot format (1.250) or plain digits (1250), ignoring decimals after comma
-    match = re.search(r"(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?", text)
+    # Match 1.250, 1,250, 1 250 or 1250. Decimals at the end are ignored
+    match = re.search(r"(\d{1,3}(?:[., ]\d{3})+|\d+)", text)
     if not match:
         raise ValueError(f"Could not parse price from '{raw}'.")
-    digits = match.group(1).replace(".", "")
+    digits = re.sub(r"\D", "", match.group(1))
     val = int(digits)
     if val <= 0:
         raise ValueError("Price must be greater than zero.")

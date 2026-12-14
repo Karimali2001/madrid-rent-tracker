@@ -17,28 +17,47 @@ The tool uses only the Python standard library.
 
 ### Start from the sample data
 
-`data/sample.json` holds 30+ made-up listings across Madrid's districts, so every report has something to show:
+`data/sample.json` holds 40 made-up listings across Madrid's districts, so every report has something to show. Copy it to `data/records.json`, the file the tool uses:
 
 ```bash
-uv run madrid-rent-tracker import-json data/sample.json
+cp data/sample.json data/records.json
 uv run madrid-rent-tracker report ranking
 ```
 
+This replaces any listings you already saved.
+
 ## Commands
 
-Listings are saved in `data/listings.json`. Every command accepts `--data-file PATH` to use another file.
+Listings are saved in `data/records.json`. Run the commands from the project folder.
 
 | Command | What it does | Example |
 |---|---|---|
-| `add` | Add a listing. Core fields as flags, then short questions for the optional ones (Enter to skip, `--no-prompt` to skip them all) | `uv run madrid-rent-tracker add seasonal --barrio "Ciudad Jardín" --price 1250 --m2 55 --rooms 1 --baths 1` |
-| `import-json` | Load many listings from a JSON file; invalid rows are skipped with the reason | `uv run madrid-rent-tracker import-json data/sample.json` |
+| `add` | Add a listing | `uv run madrid-rent-tracker add --kind seasonal --barrio "Ciudad Jardín" --price 1250 --m2 55 --rooms 1 --baths 1 --min-months 3 --bills-included yes` |
 | `list` | List and filter listings, like idealista's search | `uv run madrid-rent-tracker list --district Tetuán --rooms 2 --with lift --max-price 1300` |
 | `show` | Show every field of one listing | `uv run madrid-rent-tracker show 1` |
 | `update` | Change any field, for example the status | `uv run madrid-rent-tracker update 1 --status visited` |
-| `delete` | Remove a listing by ID | `uv run madrid-rent-tracker delete 1` |
+| `delete` | Remove a listing by ID | `uv run madrid-rent-tracker delete 2` |
 | `report` | Run one of the four reports below | `uv run madrid-rent-tracker report ranking` |
-| `export` | Write all listings to a CSV file (default `exports/listings.csv`) | `uv run madrid-rent-tracker export` |
-| `backup` | Timestamped copy of the data file in `data/backups/` | `uv run madrid-rent-tracker backup` |
+| `export` | Write all listings to `exports/listings.csv` | `uv run madrid-rent-tracker export` |
+| `backup` | Copy the data file to `data/backups/` with the date and time in its name | `uv run madrid-rent-tracker backup` |
+
+### Options for `add` and `update`
+
+`add` needs the first six. `update` needs the ID and only the options you want to change.
+
+| Option | Flag |
+|---|---|
+| Rental type | `--kind long-term` or `--kind seasonal` |
+| Barrio | `--barrio Sol` (the tool finds the district) |
+| Price (€/month) | `--price 1250` (`1.250` and `1,250` also work) |
+| Size (m²) | `--m2 55` |
+| Rooms, bathrooms | `--rooms 1`, `--baths 1` |
+| District | `--district Centro` |
+| Property type | `--type piso` (piso, apartamento, ático, dúplex, estudio, casa o chalet) |
+| Floor | `--floor 3` or `--floor bajo` |
+| Features | `--lift yes`, `--furnished no` (also `--air-conditioning`, `--terrace`, `--parking`, `--exterior`) |
+| Seasonal only | `--min-months 3`, `--bills-included yes` |
+| Tracking | `--status contacted` (seen, contacted, visited, rejected), `--date-seen 2026-12-14`, `--source idealista`, `--url ...` |
 
 ### Filters for `list`
 
@@ -46,13 +65,13 @@ Listings are saved in `data/listings.json`. Every command accepts `--data-file P
 |---|---|
 | District, barrio | `--district Tetuán`, `--barrio Guindalera` |
 | Price (€/month) | `--min-price 900 --max-price 1300` |
-| Size (m²) | `--min-m2 50 --max-m2 80` |
-| Property type | `--type piso` (piso, apartamento, ático, dúplex, estudio, casa o chalet) |
-| Rooms, bathrooms (at least) | `--rooms 2` (`--rooms 0` = studios only), `--baths 2` |
+| Minimum size (m²) | `--min-m2 50` |
+| Property type | `--type piso` |
+| Rooms, bathrooms (at least) | `--rooms 2`, `--baths 2` |
 | Rental type | `--kind long-term` or `--kind seasonal` |
-| Features | `--with lift,furnished,terrace` (also `air_conditioning`, `parking`, `exterior`) |
-| Floor | `--floor ground` or an exact number, e.g. `--floor 3` |
-| Sort | `--sort price`, `price_m2`, `size`, `newest` or `id` |
+| Status | `--status visited` |
+| Features | `--with lift furnished` (also `air_conditioning`, `terrace`, `parking`) |
+| Sort | `--sort price` or `--sort price_m2` |
 
 District and barrio names can be typed without accents or capitals: `chamberi` becomes **Chamberí**.
 
@@ -65,28 +84,52 @@ Every report uses the **real monthly cost** of each listing. A long-term rental 
 ```
 $ uv run madrid-rent-tracker report ranking
  #  District              Listings  Median €/m²
- 1  Usera                        3         16.0  █████████████████
- 2  Tetuán                       2         21.5  ███████████████████████
- 3  Salamanca                    1         22.0  ████████████████████████
- 4  Chamberí                     3         28.0  ██████████████████████████████
+ 1  Villaverde                   1         13.7  ██████████████
+ 2  Puente de Vallecas           2         15.6  ████████████████
+ 3  Barajas                      1         15.7  ████████████████
+ 4  Carabanchel                  2         16.1  █████████████████
+ 5  Latina                       2         16.4  █████████████████
+ 6  Fuencarral-El Pardo          1         17.0  ██████████████████
+ 7  Usera                        3         17.1  ██████████████████
+ 8  Hortaleza                    1         17.3  ██████████████████
+ 9  Ciudad Lineal                2         18.5  ███████████████████
+10  Arganzuela                   2         21.5  ██████████████████████
+11  Tetuán                       4         21.6  ██████████████████████
+12  Retiro                       2         22.2  ███████████████████████
+13  Chamartín                    3         22.6  ████████████████████████
+14  Moncloa-Aravaca              2         23.8  █████████████████████████
+15  Chamberí                     4         26.3  ███████████████████████████
+16  Salamanca                    3         27.7  █████████████████████████████
+17  Centro                       5         28.8  ██████████████████████████████
+€/m² uses the real monthly cost: rent plus estimated bills.
 ```
 
 **2. Where can I afford?** How many listings in each district fit a budget, with bills.
 
 ```
-$ uv run madrid-rent-tracker report budget --max 1100 --kind long-term
-Long-term rentals at or under €1,100 a month with bills:
-Usera                 3 of 3 listings fit   cheapest €800
-Tetuán                2 of 2 listings fit   cheapest €1,050
-Chamberí              0 of 2 listings fit   cheapest €1,400
+$ uv run madrid-rent-tracker report budget --max 1100 --kind seasonal
+Seasonal rentals at or under €1,100 a month with bills:
+Moncloa-Aravaca       1 of 1 listing fit    cheapest €750
+Usera                 1 of 1 listing fit    cheapest €820
+Tetuán                1 of 1 listing fit    cheapest €950
+Centro                0 of 2 listings fit   cheapest €1,150
+Arganzuela            0 of 1 listing fit    cheapest €1,200
+Chamartín             0 of 1 listing fit    cheapest €1,250
+Chamberí              0 of 1 listing fit    cheapest €1,300
+Salamanca             0 of 1 listing fit    cheapest €2,010
+3 listing(s) fit your budget in total.
 ```
 
 **3. Good deal finder:** listings at least 10% below or above their district's median €/m² (change it with `--min-diff 15`). A district needs at least 2 listings.
 
 ```
 $ uv run madrid-rent-tracker report deals
-#7   Seasonal in Chamberí                €1,150  18% below the district median
-#3   Long-term in Usera                  €1,000  25% above the district median
+#14  Long-term in Salamanca              €1,370  18% below the district median
+#5   Long-term in Centro                 €1,070  17% below the district median
+#11  Long-term in Chamberí               €1,370  13% below the district median
+#9   Long-term in Tetuán                 €1,580  12% above the district median
+#32  Long-term in Usera                  €1,000  17% above the district median
+#16  Seasonal in Salamanca               €2,010  32% above the district median
 ```
 
 **4. What a feature is worth:** median real €/m² of listings with and without each feature. Listings where the feature is unknown are left out.
@@ -94,17 +137,23 @@ $ uv run madrid-rent-tracker report deals
 ```
 $ uv run madrid-rent-tracker report features
 Feature             With   Without   Difference
-Furnished           22.5      16.0         +41%
-Exterior            22.0      21.0          +5%
+Lift                22.6      17.5         +29%
+Furnished           23.4      20.0         +17%
+Air conditioning    22.6      20.0         +13%
+Parking             21.8      22.0          -1%
+Exterior            21.9      22.8          -4%
+Terrace             20.9      22.0          -5%
+Values are median real €/m² (rent plus estimated bills).
 ```
 
-*(Outputs from the test data in `tests/test_reports.py`.)*
+*(Outputs from `data/sample.json`.)*
 
 ## How it's built
 
 ```
 src/madrid_rent_tracker/
 ├── main.py        argparse: reads the command and calls the other modules
+├── commands.py    what add, list, show, update and delete do
 ├── validators.py  cleans and checks every input (districts, barrios, prices, floors, dates)
 ├── zones.py       Madrid's 21 districts and 131 barrios
 ├── models.py      Listing → LongTermRental, SeasonalRental
@@ -129,15 +178,15 @@ One listing is one nested dictionary:
 
 | Session | Requirement | Where it is |
 |---|---|---|
-| I | uv project, `src/` layout, type hints and docstrings | `pyproject.toml`, `uv.lock`, `src/madrid_rent_tracker/`; every function has type hints and a docstring |
+| I | uv project, `src/` layout, type hints and docstrings | `pyproject.toml`, `uv.lock`, `src/madrid_rent_tracker/` |
 | II | Never crash on bad input | `validators.py` raises a clear `ValueError` for unknown districts, negative prices, bad dates…; `main.py` prints the message instead of a traceback; `reports.check_budget_options()` |
 | III | dict, set, nested structures | `zones.DISTRICT_BARRIOS` (dict of district → set of barrios), `zones.DISTRICTS` (set), listings stored as a dict by ID, each one a nested dict |
 | IV | Comprehensions, `sorted` with lambda, `enumerate` | `reports.ranking_rows()`, `reports.features_rows()`, `reports.deals_rows()` |
 | V | JSON store, CSV export | `storage.load_listings()` / `save_listings()` (json), `storage.export_csv()` (`csv.DictWriter`) |
-| VI | Regex and string normalisation | `validators.parse_price()` (`1.250 €/mes`), `parse_floor()` (`5ª planta`, `Bajo`), `parse_min_months()` (`1 A 11 MESES`), `parse_date()`, `strip_accents_and_case()` |
-| VII | argparse with ≥ 5 subcommands, pathlib, backup | `main.py`: 9 subcommands; `pathlib.Path` throughout `storage.py`; `storage.backup()` |
-| VIII–IX | Classes, inheritance, override, classmethod, staticmethod | `models.py`: `Listing` → `LongTermRental` / `SeasonalRental`; overridden `comparable_cost()`, `describe()`, `to_dict()`; `@classmethod from_dict()`; `@staticmethod is_valid_district()`. The reports call `comparable_cost()` on every listing without checking its type (polymorphism) |
-| X | Separate modules | `main`, `validators`, `zones`, `models`, `reports`, `storage` |
+| VI | Regex and string normalisation | `validators.parse_price()` (`1.250 €/mes`, `1,250`), `parse_floor()` (`5ª planta`, `Bajo`), `parse_min_months()` (`1 A 11 MESES`), `parse_date()`, `strip_accents_and_case()` |
+| VII | argparse with ≥ 5 subcommands, pathlib, backup | `main.build_parser()`: 8 subcommands; `pathlib.Path` in `storage.py`; `storage.backup()` |
+| VIII–IX | Classes, inheritance, override, classmethod, staticmethod | `models.py`: `Listing` → `LongTermRental` / `SeasonalRental`; overridden `comparable_cost()`, `describe()`, `to_dict()`; `@classmethod from_dict()`; `@staticmethod is_valid_district()`. `commands.list_listings()` calls `describe()` and the reports call `comparable_cost()` on every listing without checking its type (polymorphism) |
+| X | Separate modules | `main`, `commands`, `validators`, `zones`, `models`, `reports`, `storage` |
 | Latest | Web scraping with BeautifulSoup | Phase 2, planned: `scrape` command reading idealista pages into the same records |
 
 ## Tests
@@ -150,8 +199,8 @@ uv run python -m unittest discover -s tests
 
 As the course allows, we used generative AI and checked and tested everything it produced:
 
-- Claude (Anthropic) helped write `reports.py`, `tests/test_reports.py` and this README.
+- Claude (Anthropic) helped write `reports.py`, `tests/test_reports.py`, `storage.py`, `commands.py`, `main.py` and this README.
 
 ## Team
 
-Karim (models, project setup) · Issago (validators, sample data) · Mateo (storage, commands) · Karima (reports, README, pitch)
+Karim (models, project setup, storage, commands) · Issago (validators, sample data) · Mateo (...) · Karima (reports, README, pitch)

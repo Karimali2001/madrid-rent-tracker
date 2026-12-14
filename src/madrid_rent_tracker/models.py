@@ -164,7 +164,7 @@ class SeasonalRental(Listing):
         text += " (bills included)" if self.bills_included else " (bills estimated)"
         
         if self.min_months is not None:
-            text += f", minimum stay: {self.min_months} month (s)"
+            text += f", minimum stay: {self.min_months} month(s)"
         return text 
     
     def to_dict(self) -> dict:
