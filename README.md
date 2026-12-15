@@ -197,10 +197,9 @@ uv run python -m unittest discover -s tests
 
 ## Use of AI tools
 
-As the course allows, we used generative AI and checked and tested everything it produced:
-
-- Claude (Anthropic) helped write `reports.py`, `tests/test_reports.py`, `storage.py`, `commands.py`, `main.py` and this README.
+As the course's AI policy asks, we acknowledge our use of generative AI. We checked and tested everything it produced:
+We acknowledge the use of [Claude](https://claude.ai) to further validate and fine tune `reports.py`, `tests/test_reports.py`, `storage.py`, `commands.py`, `main.py`, this README and the pitch slides.
 
 ## Team
 
-Karim (models, project setup, storage, commands) · Issago (validators, sample data) · Mateo (...) · Karima (reports, README, pitch)
+Karim (models, project setup, storage, commands) · Issago (validators, sample data) · Mateo (first storage and command-line prototype, pitch) · Karima (reports, README, pitch)
